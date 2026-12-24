@@ -566,7 +566,7 @@ elif is_high_dashboard:
     columns = ["Symbol", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
                "Near 20-day High", "High dashboard O2H condition", "High dashboard O2L condition", "MATCH", "Quote status"]
 else:
-    columns = ["Symbol", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
+    columns = ["Symbol", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
                "Near 20-day Low", "Low dashboard O2L condition", "Low dashboard O2H condition", "MATCH", "Quote status"]
 st.subheader("Stock comparison")
 st.dataframe(
