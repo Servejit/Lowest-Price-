@@ -443,7 +443,9 @@ def bracket_result(value):
     return match.group(1).strip() if match else "—"
 
 display["20D High Distance"] = display["Price vs 20-day High"].map(bracket_result)
-display["20D Low Distance"] = display["Price vs 20-day Low"].map(bracket_result)
+display["20D Low Distance"] = display["Price vs 20-day Low"].map(
+    lambda value: (result + " above") if (result := bracket_result(value)) != "—" else "—"
+)
 
 display["O2L comparison"] = display.apply(lambda r: compare(r.get("O2L live (%)"), r.get("O2L Average (%)")), axis=1)
 display["O2H comparison"] = display.apply(lambda r: compare(r.get("O2H live (%)"), r.get("O2H Average (%)")), axis=1)
