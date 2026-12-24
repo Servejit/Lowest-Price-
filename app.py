@@ -434,6 +434,17 @@ display["Price vs 20-day Low"] = display.apply(
     lambda r: f"{fmt_price(r.get('Live price'))} vs {fmt_price(r.get('20-day lowest Low'))} ({fmt_pct(r.get('Above 20-day Low (%)'))})", axis=1)
 display["Price vs 20-day High"] = display.apply(
     lambda r: f"{fmt_price(r.get('Live price'))} vs {fmt_price(r.get('20-day highest High'))} ({fmt_pct(r.get('Below 20-day High (%)'))} below)", axis=1)
+# Extract the values already shown in brackets in the comparison columns.
+# These display-only fields do not introduce a new distance calculation.
+def bracket_result(value):
+    if pd.isna(value):
+        return "—"
+    match = re.search(r"\(([^()]*)\)", str(value))
+    return match.group(1).strip() if match else "—"
+
+display["20D High Distance"] = display["Price vs 20-day High"].map(bracket_result)
+display["20D Low Distance"] = display["Price vs 20-day Low"].map(bracket_result)
+
 display["O2L comparison"] = display.apply(lambda r: compare(r.get("O2L live (%)"), r.get("O2L Average (%)")), axis=1)
 display["O2H comparison"] = display.apply(lambda r: compare(r.get("O2H live (%)"), r.get("O2H Average (%)")), axis=1)
 
@@ -455,16 +466,16 @@ else:
 
 if is_blue_green_dashboard:
     columns = [
-        "Symbol", "Symbol cell colour", "Session date", "Today Open", "Today High", "Today Low",
+        "Symbol", "Symbol cell colour", "Session date", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low",
         "Price vs 20-day Low", "Price vs 20-day High", "O2L comparison", "O2H comparison",
         "Near 20-day Low", "Near 20-day High",
         "Low dashboard MATCH", "High dashboard MATCH", "MATCH", "Quote status"
     ]
 elif is_high_dashboard:
-    columns = ["Symbol", "Session date", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
+    columns = ["Symbol", "Session date", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
                "Near 20-day High", "High dashboard O2H condition", "High dashboard O2L condition", "MATCH", "Quote status"]
 else:
-    columns = ["Symbol", "Session date", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
+    columns = ["Symbol", "Session date", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
                "Near 20-day Low", "Low dashboard O2L condition", "Low dashboard O2H condition", "MATCH", "Quote status"]
 st.subheader("Stock comparison")
 st.dataframe(display[[c for c in columns if c in display.columns]],
