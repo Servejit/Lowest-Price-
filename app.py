@@ -499,13 +499,6 @@ else:
     match_heading = "Near 20-day low"
     dashboard_description = "20-day Low setup: price is within the selected distance above the lowest Low of the last 20 sessions; O2L and O2H are each equal to or below their averages."
 
-available = view_result["Live price"].notna()
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Stocks in this dashboard", f"{len(view_result):,}")
-c2.metric("Market quotes found", f"{available.sum():,}")
-c3.metric(match_heading, f"{view_result['Near selected 20-day extreme'].sum():,}")
-c4.metric("All conditions matched", f"{view_result['MATCH'].sum():,}")
-
 st.caption(dashboard_description)
 st.caption(f"Last market-data fetch: {st.session_state.get('market_fetched_at', '—')}")
 
