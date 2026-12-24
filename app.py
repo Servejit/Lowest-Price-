@@ -4,6 +4,7 @@ import time
 import colorsys
 import xml.etree.ElementTree as ET
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from openpyxl import load_workbook
 from openpyxl.styles.colors import COLOR_INDEX
@@ -427,7 +428,7 @@ if should_fetch:
         st.session_state["market_data"] = get_market_data(market_symbols, bar)
         st.session_state["market_data_symbols"] = market_symbols
         bar.empty()
-        st.session_state["market_fetched_at"] = datetime.now().strftime("%d %b %Y, %I:%M:%S %p")
+        st.session_state["market_fetched_at"] = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %I:%M:%S %p IST")
     except Exception as exc:
         bar.empty()
         st.error(f"Market-data download failed: {exc}")
