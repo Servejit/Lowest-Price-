@@ -437,8 +437,8 @@ if should_fetch:
 # in the Blue/Green view.
 result = selected_stocks.merge(st.session_state["market_data"], on="Symbol", how="left")
 
-# Mark the five strongest and five weakest live % changers in each index.
-# Every top-five constituent receives T5; every bottom-five constituent receives B5.
+# Rank the five strongest and five weakest live % changers separately in each index.
+# T1/B1 are the strongest/weakest; T5/B5 are the fifth strongest/weakest.
 index_rank_labels = {}
 market_rank_data = st.session_state["market_data"].copy()
 if index_constituents and "% Chg" in market_rank_data.columns:
@@ -451,11 +451,12 @@ if index_constituents and "% Chg" in market_rank_data.columns:
         top_five = index_quotes.head(5)
         bottom_five = index_quotes.tail(5)
 
-        for symbol in top_five["Symbol"].tolist():
-            index_rank_labels.setdefault(symbol, []).append(f"T5, {index_name}")
+        for rank_number, symbol in enumerate(top_five["Symbol"].tolist(), start=1):
+            index_rank_labels.setdefault(symbol, []).append(f"T{rank_number}, {index_name}")
 
-        for symbol in bottom_five["Symbol"].tolist():
-            index_rank_labels.setdefault(symbol, []).append(f"B5, {index_name}")
+        bottom_ranked = bottom_five.sort_values("% Chg", ascending=True, kind="stable")
+        for rank_number, symbol in enumerate(bottom_ranked["Symbol"].tolist(), start=1):
+            index_rank_labels.setdefault(symbol, []).append(f"B{rank_number}, {index_name}")
 
 # Original 20-day-low dashboard: retain the existing three-condition logic.
 result["Near 20-day Low"] = result["Above 20-day Low (%)"].notna() & (result["Above 20-day Low (%)"] <= near_pct)
