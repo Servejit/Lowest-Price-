@@ -9,6 +9,7 @@ from openpyxl import load_workbook
 from openpyxl.styles.colors import COLOR_INDEX
 
 import pandas as pd
+import requests
 import streamlit as st
 import yfinance as yf
 
@@ -214,6 +215,47 @@ def read_workbook(file_obj):
     style_book.close()
     return data.sort_values("Symbol").reset_index(drop=True), book.sheet_names
 
+@st.cache_data(ttl=12 * 60 * 60, show_spinner=False)
+def get_index_constituents():
+    """Load current official constituents for the three tracked NSE indices."""
+    index_files = {
+        "Nifty 50": "ind_nifty50list.csv",
+        "Nifty Next 50": "ind_niftynext50list.csv",
+        "Nifty Midcap 50": "ind_niftymidcap50list.csv",
+    }
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
+        "Accept": "text/csv,text/plain,*/*",
+        "Referer": "https://www.niftyindices.com/",
+    }
+    bases = [
+        "https://www.niftyindices.com/IndexConstituent/",
+        "https://nsearchives.nseindia.com/content/indices/",
+    ]
+    constituents = {}
+    for index_name, filename in index_files.items():
+        last_error = None
+        for base_url in bases:
+            try:
+                response = requests.get(base_url + filename, headers=headers, timeout=15)
+                response.raise_for_status()
+                frame = pd.read_csv(io.BytesIO(response.content))
+                symbol_col = next((c for c in frame.columns if str(c).strip().lower() == "symbol"), None)
+                if symbol_col is None:
+                    raise ValueError("CSV has no Symbol column")
+                symbols = frame[symbol_col].dropna().astype(str).str.strip().str.upper()
+                symbols = symbols[symbols.ne("")].drop_duplicates().tolist()
+                if not symbols:
+                    raise ValueError("CSV contains no symbols")
+                constituents[index_name] = symbols
+                break
+            except Exception as exc:
+                last_error = exc
+        else:
+            raise RuntimeError(f"Could not load {index_name} constituents: {last_error}")
+    return constituents
+
+
 def get_market_data(symbols, progress=None):
     results = []
     batch_size = 35
@@ -286,9 +328,21 @@ def get_market_data(symbols, progress=None):
                 distance = ((ltp - lowest20) / lowest20 * 100) if lowest20 else None
                 below_high = ((highest20 - ltp) / highest20 * 100) if highest20 else None
 
+                previous_close = (
+                    float(d["Close"].iloc[-2])
+                    if len(d) >= 2 and pd.notna(d["Close"].iloc[-2]) and float(d["Close"].iloc[-2]) > 0
+                    else None
+                )
+                live_change_pct = (
+                    ((ltp - previous_close) / previous_close * 100)
+                    if previous_close is not None else None
+                )
+
                 results.append({
                     "Symbol": symbol,
                     "Live price": ltp,
+                    "Previous Close": previous_close,
+                    "% Chg": live_change_pct,
                     "20-day lowest Low": lowest20,
                     "Above 20-day Low (%)": distance,
                     "20-day highest High": highest20,
@@ -316,6 +370,13 @@ except Exception as exc:
     st.error(f"Could not read this workbook: {exc}")
     st.stop()
 
+try:
+    index_constituents = get_index_constituents()
+    index_data_error = None
+except Exception as exc:
+    index_constituents = {}
+    index_data_error = str(exc)
+
 st.success(f"Loaded {len(stocks):,} unique stocks from {len(sheets)} worksheets: {', '.join(sheets)}")
 dashboard_mode = st.radio(
     "Select dashboard",
@@ -338,6 +399,16 @@ if dashboard_mode == "Blue/Green Stocks Dashboard":
 else:
     selected_stocks = stocks.copy()
     market_symbols = selected_stocks["Symbol"].drop_duplicates().tolist()
+
+# Fetch all index constituents as well as workbook symbols so ranks use the full index.
+index_symbols = sorted({symbol for members in index_constituents.values() for symbol in members})
+market_symbols = sorted(set(market_symbols).union(index_symbols))
+
+if index_data_error:
+    st.warning(
+        "Index Rank is unavailable because the official Nifty constituent lists "
+        f"could not be loaded: {index_data_error}"
+    )
 
 if not market_symbols:
     st.warning("No blue or green filled Symbol cells were found in column A of either worksheet.")
@@ -365,6 +436,18 @@ if should_fetch:
 # Merge only the stocks selected for this dashboard, never the full workbook
 # in the Blue/Green view.
 result = selected_stocks.merge(st.session_state["market_data"], on="Symbol", how="left")
+
+# Rank constituents by live % change inside each index; display only ranks 1–5.
+index_rank_labels = {}
+market_rank_data = st.session_state["market_data"].copy()
+if index_constituents and "% Chg" in market_rank_data.columns:
+    for index_name, members in index_constituents.items():
+        ranked = market_rank_data[
+            market_rank_data["Symbol"].isin(members)
+            & market_rank_data["% Chg"].notna()
+        ].sort_values("% Chg", ascending=False, kind="stable").head(5)
+        for rank_number, symbol in enumerate(ranked["Symbol"].tolist(), start=1):
+            index_rank_labels.setdefault(symbol, []).append(f"R{rank_number}, {index_name}")
 
 # Original 20-day-low dashboard: retain the existing three-condition logic.
 result["Near 20-day Low"] = result["Above 20-day Low (%)"].notna() & (result["Above 20-day Low (%)"] <= near_pct)
@@ -430,6 +513,9 @@ def compare(live, avg):
     return f"{live:+.2f}% vs {avg:+.2f}%"
 
 display = view_result.copy()
+display["Index Rank"] = display["Symbol"].map(
+    lambda symbol: " | ".join(index_rank_labels.get(symbol, [])) or "—"
+)
 display["Price vs 20-day Low"] = display.apply(
     lambda r: f"{fmt_price(r.get('Live price'))} vs {fmt_price(r.get('20-day lowest Low'))} ({fmt_pct(r.get('Above 20-day Low (%)'))})", axis=1)
 display["Price vs 20-day High"] = display.apply(
@@ -468,13 +554,13 @@ else:
 
 if is_blue_green_dashboard:
     columns = [
-        "Symbol", "Symbol cell colour", "Session date", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low",
+        "Symbol", "Symbol cell colour", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low",
         "Price vs 20-day Low", "Price vs 20-day High", "O2L comparison", "O2H comparison",
         "Near 20-day Low", "Near 20-day High",
         "Low dashboard MATCH", "High dashboard MATCH", "MATCH", "Quote status"
     ]
 elif is_high_dashboard:
-    columns = ["Symbol", "Session date", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
+    columns = ["Symbol", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
                "Near 20-day High", "High dashboard O2H condition", "High dashboard O2L condition", "MATCH", "Quote status"]
 else:
     columns = ["Symbol", "Session date", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
