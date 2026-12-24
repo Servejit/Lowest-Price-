@@ -580,7 +580,7 @@ st.dataframe(
     hide_index=True,
     height=620,
     column_config={
-        "Index Rank": st.column_config.TextColumn("Index Rank", width=220)
+        "Index Rank": st.column_config.TextColumn("Index Rank", width=150)
     },
 )
 
