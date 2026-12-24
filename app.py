@@ -437,17 +437,25 @@ if should_fetch:
 # in the Blue/Green view.
 result = selected_stocks.merge(st.session_state["market_data"], on="Symbol", how="left")
 
-# Rank constituents by live % change inside each index; display only ranks 1–5.
+# Mark the five strongest and five weakest live % changers in each index.
+# Every top-five constituent receives T5; every bottom-five constituent receives B5.
 index_rank_labels = {}
 market_rank_data = st.session_state["market_data"].copy()
 if index_constituents and "% Chg" in market_rank_data.columns:
     for index_name, members in index_constituents.items():
-        ranked = market_rank_data[
+        index_quotes = market_rank_data[
             market_rank_data["Symbol"].isin(members)
             & market_rank_data["% Chg"].notna()
-        ].sort_values("% Chg", ascending=False, kind="stable").head(5)
-        for rank_number, symbol in enumerate(ranked["Symbol"].tolist(), start=1):
-            index_rank_labels.setdefault(symbol, []).append(f"R{rank_number}, {index_name}")
+        ].sort_values("% Chg", ascending=False, kind="stable")
+
+        top_five = index_quotes.head(5)
+        bottom_five = index_quotes.tail(5)
+
+        for symbol in top_five["Symbol"].tolist():
+            index_rank_labels.setdefault(symbol, []).append(f"T5, {index_name}")
+
+        for symbol in bottom_five["Symbol"].tolist():
+            index_rank_labels.setdefault(symbol, []).append(f"B5, {index_name}")
 
 # Original 20-day-low dashboard: retain the existing three-condition logic.
 result["Near 20-day Low"] = result["Above 20-day Low (%)"].notna() & (result["Above 20-day Low (%)"] <= near_pct)
