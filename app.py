@@ -574,8 +574,15 @@ else:
     columns = ["Symbol", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
                "Near 20-day Low", "Low dashboard O2L condition", "Low dashboard O2H condition", "MATCH", "Quote status"]
 st.subheader("Stock comparison")
-st.dataframe(display[[c for c in columns if c in display.columns]],
-             use_container_width=True, hide_index=True, height=620)
+st.dataframe(
+    display[[c for c in columns if c in display.columns]],
+    use_container_width=True,
+    hide_index=True,
+    height=620,
+    column_config={
+        "Index Rank": st.column_config.TextColumn("Index Rank", width=220)
+    },
+)
 
 csv = view_result.to_csv(index=False).encode("utf-8-sig")
 st.download_button("⬇️ Download this dashboard's results (CSV)", csv,
