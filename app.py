@@ -387,7 +387,7 @@ dashboard_mode = st.radio(
 )
 dash_left, dash_right = st.columns([3, 1])
 with dash_left:
-    st.caption("O2L/O2H use the session Open, running Low and running High from 1-minute candles when available; the session date and quote source are shown in the table.")
+    st.caption("O2L/O2H use the session Open, running Low and running High from 1-minute candles when available; quote source is shown in the table.")
 with dash_right:
     refresh = st.button("🔄 Refresh market data", use_container_width=True, type="primary")
 
@@ -557,13 +557,13 @@ else:
 
 if is_blue_green_dashboard:
     columns = [
-        "Symbol", "Symbol cell colour", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low",
+        "Symbol", "Symbol cell colour", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low",
         "Price vs 20-day Low", "Price vs 20-day High", "O2L comparison", "O2H comparison",
         "Near 20-day Low", "Near 20-day High",
         "Low dashboard MATCH", "High dashboard MATCH", "MATCH", "Quote status"
     ]
 elif is_high_dashboard:
-    columns = ["Symbol", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
+    columns = ["Symbol", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day High", "O2H comparison", "O2L comparison",
                "Near 20-day High", "High dashboard O2H condition", "High dashboard O2L condition", "MATCH", "Quote status"]
 else:
     columns = ["Symbol", "Session date", "Index Rank", "20D High Distance", "20D Low Distance", "Today Open", "Today High", "Today Low", "Price vs 20-day Low", "O2L comparison", "O2H comparison",
@@ -584,4 +584,4 @@ st.download_button("⬇️ Download this dashboard's results (CSV)", csv,
                    file_name=f"lowest_price_scan_{datetime.now():%Y%m%d_%H%M}.csv",
                    mime="text/csv")
 
-st.caption("For every stock: O2L (%) = (Today Low − Today Open) / Today Open × 100. O2H (%) = (Today High − Today Open) / Today Open × 100. Open, High and Low are shown beside the calculated percentages for verification. The session date and quote source are displayed. Yahoo Finance data may be delayed.")
+st.caption("For every stock: O2L (%) = (Today Low − Today Open) / Today Open × 100. O2H (%) = (Today High − Today Open) / Today Open × 100. Open, High and Low are shown beside the calculated percentages for verification. The quote source is displayed. Yahoo Finance data may be delayed.")
